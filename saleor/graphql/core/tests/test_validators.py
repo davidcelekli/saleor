@@ -24,6 +24,9 @@ from ..validators import (
         (Decimal(1), "USD"),
         (Decimal(1), "ISK"),
         (Decimal("1.00"), "ISK"),
+        (Decimal(100), "JPY"),
+        (Decimal("1.005"), "KWD"),
+        (Decimal("1.0050"), "KWD"),
         (Decimal("5.12"), None),
         (Decimal(1000), "USD"),
     ],
@@ -43,6 +46,8 @@ def test_validate_price_precision(value, currency):
         (Decimal("1.128"), "USD"),
         (Decimal("1.1"), "ISK"),
         (Decimal("1.11"), "ISK"),
+        (Decimal("100.5"), "JPY"),
+        (Decimal("1.0005"), "KWD"),
         (Decimal("5.123"), None),
     ],
 )

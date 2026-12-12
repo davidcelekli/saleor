@@ -68,6 +68,20 @@ def channel_JPY(db):
 
 
 @pytest.fixture
+def channel_KWD(db):
+    channel = Channel.objects.create(
+        name="Channel=KWD",
+        slug="c-kwd",
+        currency_code="KWD",
+        default_country="KW",
+        is_active=True,
+        allocation_strategy=AllocationStrategy.PRIORITIZE_HIGH_STOCK,
+    )
+    create_channel_tax_configuration(channel)
+    return channel
+
+
+@pytest.fixture
 def channels_for_benchmark(address):
     warehouses = [
         Warehouse(
