@@ -79,16 +79,6 @@ def _set_order_totals(
 ):
     currency = order.currency
 
-    default_value = base_calculations.base_order_total(
-        order, lines, database_connection_name=database_connection_name
-    )
-    default_value = TaxedMoney(default_value, default_value)
-    if default_value <= zero_taxed_money(currency):
-        order.total = quantize_price(default_value, currency)
-        order.undiscounted_total = quantize_price(default_value, currency)
-        order.subtotal = quantize_price(default_value, currency)
-        return
-
     subtotal = zero_taxed_money(currency)
     undiscounted_subtotal = zero_taxed_money(currency)
     for line in lines:
@@ -102,9 +92,18 @@ def _set_order_totals(
         prices_entered_with_tax,
     )
     undiscounted_total = undiscounted_subtotal + undiscounted_shipping_price
+    order.undiscounted_total = quantize_price(undiscounted_total, currency)
+
+    default_value = base_calculations.base_order_total(
+        order, lines, database_connection_name=database_connection_name
+    )
+    default_value = TaxedMoney(default_value, default_value)
+    if default_value <= zero_taxed_money(currency):
+        order.total = quantize_price(default_value, currency)
+        order.subtotal = quantize_price(default_value, currency)
+        return
 
     order.total = quantize_price(subtotal + order.shipping_price, currency)
-    order.undiscounted_total = quantize_price(undiscounted_total, currency)
     order.subtotal = quantize_price(subtotal, currency)
 
 

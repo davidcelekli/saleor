@@ -903,3 +903,74 @@ def test_use_default_country_rate_when_no_tax_class_was_set_before(
     assert not order.shipping_tax_class_name
 
     assert order.subtotal == get_subtotal(order.lines.all(), order.currency)
+
+
+@pytest.mark.parametrize(
+    ("prices_entered_with_tax", "expected_net", "expected_gross"),
+    [
+        (True, "65.04", "80.00"),
+        (False, "80.00", "98.40"),
+    ],
+)
+def test_calculations_calculate_order_undiscounted_total_when_fully_discounted(
+    order_with_lines_untaxed, prices_entered_with_tax, expected_net, expected_gross
+):
+    # given
+    order = order_with_lines_untaxed
+    _enable_flat_rates(order, prices_entered_with_tax)
+    lines = order.lines.all()
+
+    order.discounts.create(
+        type=DiscountType.MANUAL,
+        value_type=DiscountValueType.PERCENTAGE,
+        value=Decimal(100),
+        name="StaffDiscount",
+        translated_name="StaffDiscountPL",
+        currency=order.currency,
+    )
+    calculate_prices(order, lines)
+
+    # when
+    update_order_prices_with_flat_rates(order, lines, prices_entered_with_tax)
+
+    # then
+    currency = order.currency
+    assert order.total == zero_taxed_money(currency)
+    assert order.subtotal == zero_taxed_money(currency)
+    assert order.undiscounted_total == TaxedMoney(
+        net=Money(expected_net, currency), gross=Money(expected_gross, currency)
+    )
+
+
+def test_fetch_order_prices_keeps_undiscounted_total_for_fully_discounted_order(
+    order_with_lines_untaxed,
+):
+    # given
+    manager = get_plugins_manager(allow_replica=False)
+    order = order_with_lines_untaxed
+    prices_entered_with_tax = False
+    _enable_flat_rates(order, prices_entered_with_tax)
+    order.status = OrderStatus.DRAFT
+    order.save(update_fields=["status"])
+
+    order.discounts.create(
+        type=DiscountType.MANUAL,
+        value_type=DiscountValueType.PERCENTAGE,
+        value=Decimal(100),
+        name="StaffDiscount",
+        translated_name="StaffDiscountPL",
+        currency=order.currency,
+    )
+
+    # when
+    fetch_order_prices_if_expired(
+        order, manager, requestor=None, force_update=True
+    ).get()
+    order.refresh_from_db()
+
+    # then
+    currency = order.currency
+    assert order.total == zero_taxed_money(currency)
+    assert order.undiscounted_total == TaxedMoney(
+        net=Money("80.00", currency), gross=Money("98.40", currency)
+    )
